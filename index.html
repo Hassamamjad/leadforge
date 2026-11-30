@@ -2318,11 +2318,13 @@
         ==============================================================
         */
 
+        const LEADFORGE_BUILD = "FINAL-ROUTED-v4";
+
         const N8N_START_WEBHOOK =
-            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator";
+            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator-v4";
 
         const N8N_CHECK_WEBHOOK =
-            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator-check";
+            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator-check-v4";
 
 
         /*
@@ -4424,8 +4426,20 @@
 
                 if (!response.ok) {
 
+                    let errorBody = "";
+
+                    try {
+                        errorBody = await response.text();
+                    }
+                    catch (e) {}
+
                     throw new Error(
-                        "n8n start webhook failed"
+                        "n8n start webhook failed (" +
+                        response.status +
+                        ")" +
+                        (errorBody
+                            ? ": " + errorBody.slice(0, 300)
+                            : "")
                     );
 
                 }
@@ -4531,7 +4545,10 @@
                 stopPolling();
 
                 showError(
-                    "Unable to start n8n job."
+                    "Unable to start n8n job. " +
+                    (error && error.message
+                        ? error.message
+                        : "")
                 );
 
                 resetGenerateButton();
@@ -4881,8 +4898,20 @@
 
                 if (!response.ok) {
 
+                    let errorBody = "";
+
+                    try {
+                        errorBody = await response.text();
+                    }
+                    catch (e) {}
+
                     throw new Error(
-                        "Job check failed"
+                        "Job check failed (" +
+                        response.status +
+                        ")" +
+                        (errorBody
+                            ? ": " + errorBody.slice(0, 300)
+                            : "")
                     );
 
                 }
