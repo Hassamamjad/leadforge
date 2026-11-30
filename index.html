@@ -3609,6 +3609,33 @@
             );
 
 
+            /*
+            Load countries immediately from the built-in fallback list.
+            Do NOT block the dropdown on the external API.
+            The API request below only enriches the list with state data.
+            */
+            locationCountries =
+                FALLBACK_COUNTRY_NAMES.map(
+                    function (name) {
+                        return {
+                            name: name,
+                            states: []
+                        };
+                    }
+                );
+
+            setLocationHelp(
+                "country",
+                locationCountries.length +
+                " countries available. Start typing to search."
+            );
+
+            renderLocationDropdown(
+                "country",
+                ""
+            );
+
+
             try {
 
                 const result =
