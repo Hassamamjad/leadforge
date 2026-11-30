@@ -2318,13 +2318,13 @@
         ==============================================================
         */
 
-        const LEADFORGE_BUILD = "FINAL-ROUTED-v4";
+        const LEADFORGE_BUILD = "FINAL-BROWSER-SAFE-v5";
 
         const N8N_START_WEBHOOK =
-            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator-v4";
+            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator-browser-v5";
 
         const N8N_CHECK_WEBHOOK =
-            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator-check-v4";
+            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator-check-browser-v5";
 
 
         /*
@@ -4412,10 +4412,7 @@
 
                             headers: {
                                 "Content-Type":
-                                    "application/json",
-
-                                "Authorization":
-                                    getLeadForgeAuthHeader()
+                                    "text/plain;charset=UTF-8"
                             },
 
                             body:
@@ -4882,13 +4879,8 @@
                             currentJobId
                         ),
                         {
-                            headers: {
-                                "Authorization":
-                                    getLeadForgeAuthHeader(),
-
-                                "Accept":
-                                    "application/json"
-                            },
+                            cache:
+                                "no-store",
 
                             cache:
                                 "no-store"
