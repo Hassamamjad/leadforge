@@ -2319,10 +2319,10 @@
         */
 
         const N8N_START_WEBHOOK =
-            "https://cagimo.app.n8n.cloud/webhook/lead-generator";
+            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator";
 
         const N8N_CHECK_WEBHOOK =
-            "https://cagimo.app.n8n.cloud/webhook/lead-generator-check";
+            "https://leads-lelo.app.n8n.cloud/webhook/lead-generator-check";
 
 
         /*
@@ -2337,16 +2337,6 @@
 
         let checkTimer = null;
         let checkAttempt = 0;
-        let checkInFlight = false;
-        let consecutiveCheckErrors = 0;
-
-        // Polling window is tied to the real Gosom/n8n runtime budget,
-        // not to a fixed number of checks.
-        let pollingStartedAt = 0;
-        let pollingDeadlineAt = 0;
-        let lastJobCheckAt = 0;
-        let lastVisibilityCheckAt = 0;
-        let currentEmailRequested = true;
 
         let localProgressTimer = null;
         let localProgressValue = 0;
@@ -2607,6 +2597,8 @@
 
         const LOCATION_API_BASE =
             "https://countriesnow.space/api/v0.1/countries";
+
+        const FALLBACK_COUNTRY_NAMES = ["Afghanistan", "Albania", "Algeria", "American Samoa", "Andorra", "Angola", "Anguilla", "Antarctica", "Antigua and Barbuda", "Argentina", "Armenia", "Aruba", "Australia", "Austria", "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bermuda", "Bhutan", "Bolivia, Plurinational State of", "Bonaire, Sint Eustatius and Saba", "Bosnia and Herzegovina", "Botswana", "Bouvet Island", "Brazil", "British Indian Ocean Territory", "Brunei Darussalam", "Bulgaria", "Burkina Faso", "Burundi", "Cabo Verde", "Cambodia", "Cameroon", "Canada", "Cayman Islands", "Central African Republic", "Chad", "Chile", "China", "Christmas Island", "Cocos (Keeling) Islands", "Colombia", "Comoros", "Congo", "Congo, The Democratic Republic of the", "Cook Islands", "Costa Rica", "Croatia", "Cuba", "Curaçao", "Cyprus", "Czechia", "Côte d'Ivoire", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Eswatini", "Ethiopia", "Falkland Islands (Malvinas)", "Faroe Islands", "Fiji", "Finland", "France", "French Guiana", "French Polynesia", "French Southern Territories", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Gibraltar", "Greece", "Greenland", "Grenada", "Guadeloupe", "Guam", "Guatemala", "Guernsey", "Guinea", "Guinea-Bissau", "Guyana", "Haiti", "Heard Island and McDonald Islands", "Holy See (Vatican City State)", "Honduras", "Hong Kong", "Hungary", "Iceland", "India", "Indonesia", "Iran, Islamic Republic of", "Iraq", "Ireland", "Isle of Man", "Israel", "Italy", "Jamaica", "Japan", "Jersey", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Korea, Democratic People's Republic of", "Korea, Republic of", "Kuwait", "Kyrgyzstan", "Lao People's Democratic Republic", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Macao", "Madagascar", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Martinique", "Mauritania", "Mauritius", "Mayotte", "Mexico", "Micronesia, Federated States of", "Moldova, Republic of", "Monaco", "Mongolia", "Montenegro", "Montserrat", "Morocco", "Mozambique", "Myanmar", "Namibia", "Nauru", "Nepal", "Netherlands", "New Caledonia", "New Zealand", "Nicaragua", "Niger", "Nigeria", "Niue", "Norfolk Island", "North Macedonia", "Northern Mariana Islands", "Norway", "Oman", "Pakistan", "Palau", "Palestine, State of", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Pitcairn", "Poland", "Portugal", "Puerto Rico", "Qatar", "Romania", "Russian Federation", "Rwanda", "Réunion", "Saint Barthélemy", "Saint Helena, Ascension and Tristan da Cunha", "Saint Kitts and Nevis", "Saint Lucia", "Saint Martin (French part)", "Saint Pierre and Miquelon", "Saint Vincent and the Grenadines", "Samoa", "San Marino", "Sao Tome and Principe", "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Sint Maarten (Dutch part)", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", "South Georgia and the South Sandwich Islands", "South Sudan", "Spain", "Sri Lanka", "Sudan", "Suriname", "Svalbard and Jan Mayen", "Sweden", "Switzerland", "Syrian Arab Republic", "Taiwan, Province of China", "Tajikistan", "Tanzania, United Republic of", "Thailand", "Timor-Leste", "Togo", "Tokelau", "Tonga", "Trinidad and Tobago", "Tunisia", "Turkmenistan", "Turks and Caicos Islands", "Tuvalu", "Türkiye", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "United States Minor Outlying Islands", "Uruguay", "Uzbekistan", "Vanuatu", "Venezuela, Bolivarian Republic of", "Viet Nam", "Virgin Islands, British", "Virgin Islands, U.S.", "Wallis and Futuna", "Western Sahara", "Yemen", "Zambia", "Zimbabwe", "Åland Islands"];
 
         let locationCountries = [];
 
@@ -3500,6 +3492,108 @@
         --------------------------------------------------------------
         */
 
+        async function fetchLocationJsonWithRetry(url) {
+
+            const maxAttempts = 2;
+            const timeoutMs = 10000;
+
+            let lastError = null;
+
+            for (
+                let attempt = 1;
+                attempt <= maxAttempts;
+                attempt += 1
+            ) {
+
+                const controller =
+                    new AbortController();
+
+                const timeout =
+                    setTimeout(
+                        function () {
+                            controller.abort();
+                        },
+                        timeoutMs
+                    );
+
+                try {
+
+                    const response =
+                        await fetch(
+                            url,
+                            {
+                                headers: {
+                                    "Accept":
+                                        "application/json"
+                                },
+
+                                cache:
+                                    "no-store",
+
+                                signal:
+                                    controller.signal
+                            }
+                        );
+
+                    if (!response.ok) {
+
+                        throw new Error(
+                            "Location API returned HTTP " +
+                            response.status
+                        );
+
+                    }
+
+                    return await response.json();
+
+                }
+                catch (error) {
+
+                    lastError = error;
+
+                    if (
+                        attempt <
+                        maxAttempts
+                    ) {
+
+                        setLocationHelp(
+                            "country",
+                            "Country service is slow. Retrying...",
+                            "loading"
+                        );
+
+                        await new Promise(
+                            function (resolve) {
+                                setTimeout(
+                                    resolve,
+                                    1200
+                                );
+                            }
+                        );
+
+                    }
+
+                }
+                finally {
+
+                    clearTimeout(
+                        timeout
+                    );
+
+                }
+
+            }
+
+            throw (
+                lastError ||
+                new Error(
+                    "Location API timed out."
+                )
+            );
+
+        }
+
+
         async function initLocationSelectors() {
 
             bindLocationSelector(
@@ -3517,30 +3611,11 @@
 
             try {
 
-                const response =
-                    await fetch(
-                        LOCATION_API_BASE +
-                        "/states",
-                        {
-                            headers: {
-                                "Accept":
-                                    "application/json"
-                            },
-                            cache:
-                                "force-cache""
-                        }
-                    );
-
-
-                if (!response.ok) {
-                    throw new Error(
-                        "Location API request failed."
-                    );
-                }
-
-
                 const result =
-                    await response.json();
+                    await fetchLocationJsonWithRetry(
+                        LOCATION_API_BASE +
+                        "/states"
+                    );
 
 
                 if (
@@ -3635,7 +3710,23 @@
 
 
                 locationCountries =
-                    [];
+                    FALLBACK_COUNTRY_NAMES.map(
+                        function (name) {
+                            return {
+                                name:
+                                    name,
+
+                                states:
+                                    []
+                            };
+                        }
+                    );
+
+
+                renderLocationDropdown(
+                    "country",
+                    ""
+                );
 
 
                 /*
@@ -3658,8 +3749,7 @@
 
                 setLocationHelp(
                     "country",
-                    "Location list could not be loaded. You can type the country manually.",
-                    "error"
+                    "Country list loaded in fallback mode. State / city can be typed manually if needed."
                 );
 
                 setLocationHelp(
@@ -4332,15 +4422,9 @@
 
 
                 /*
-                Keep only the current browser-session job ID.
-                This lets a page refresh recover the final result without
-                reviving old jobs from previous browser sessions.
+                No active-job resume marker is stored.
+                A scrape can only begin from an explicit Generate Leads click.
                 */
-
-                sessionStorage.setItem(
-                    "leadforge_active_job_id",
-                    currentJobId
-                );
 
 
                 const now =
@@ -4402,27 +4486,14 @@
                 );
 
 
-                const jobStartedAtMs =
-                    Date.parse(now) ||
-                    Date.now();
-
-                const emailRequested =
-                    Array.isArray(data.fields) &&
-                    data.fields.includes("email");
-
-
                 startLocalProgress(
-                    data.quantity,
-                    jobStartedAtMs,
-                    10
+                    data.quantity
                 );
 
 
                 startPolling(
                     data.quantity,
-                    emailRequested,
-                    jobStartedAtMs,
-                    false
+                    data.verify_emails
                 );
 
             }
@@ -4454,155 +4525,74 @@
         ==============================================================
         */
 
-        function getBackendRuntimeBudgetMs(
-            quantity,
-            emailRequested
-        ) {
-
-            const q =
-                Math.max(
-                    1,
-                    Number(quantity || 100)
-                );
-
-            /*
-            Mirror the Gosom max_time formula used by n8n, then add
-            a small workflow/save buffer.
-
-            For 500 leads with email selected:
-            Gosom max_time = 15 minutes.
-            Frontend deadline = 22 minutes.
-
-            The important part: polling can no longer stop at 10.5 minutes
-            while the backend is still legitimately working.
-            */
-
-            const configuredMaxSeconds =
-                emailRequested
-                    ? Math.min(
-                        3600,
-                        Math.max(
-                            900,
-                            600 +
-                            Math.ceil(q / 500) * 300
-                        )
-                    )
-                    : Math.min(
-                        2400,
-                        Math.max(
-                            600,
-                            300 +
-                            Math.ceil(q / 500) * 180
-                        )
-                    );
-
-            return (
-                configuredMaxSeconds +
-                420
-            ) * 1000;
-
-        }
-
-
         function getFirstCheckDelay(
-            quantity
+            quantity,
+            verifyEmails
         ) {
 
             const q =
                 Number(quantity || 100);
 
-            /*
-            One early check catches fast jobs.
-            Larger jobs wait longer before spending the first n8n
-            status-check execution.
-            */
+            let delay;
 
             if (q <= 500) {
-                return 180000; // 3 min
+                // Current Gosom workflow commonly finishes around 3 minutes.
+                // Check a little later so most jobs need only ONE n8n check execution.
+                delay = 210000;
+            }
+            else if (q <= 1000) {
+                delay = 270000;
+            }
+            else if (q <= 2500) {
+                delay = 360000;
+            }
+            else {
+                delay = 480000;
             }
 
-            if (q <= 1000) {
-                return 240000; // 4 min
+
+            if (verifyEmails) {
+                delay += 60000;
             }
 
-            if (q <= 2500) {
-                return 300000; // 5 min
-            }
 
-            return 420000; // 7 min
+            return delay;
 
         }
 
 
         function getNextCheckDelay() {
 
-            const elapsed =
-                Date.now() -
-                pollingStartedAt;
+            const delays = [
+                180000,
+                240000,
+                300000,
+                360000,
+                420000
+            ];
 
-            /*
-            Sparse early checks, tighter checks near the usual
-            Gosom completion window, then back off again.
 
-            A ~11 minute job normally needs about 4-5 n8n check
-            executions instead of 20+.
-            */
-
-            if (elapsed < 8 * 60 * 1000) {
-                return 300000; // next around 8 min
-            }
-
-            if (elapsed < 14 * 60 * 1000) {
-                return 90000; // 90 sec around likely completion
-            }
-
-            if (elapsed < 22 * 60 * 1000) {
-                return 120000; // 2 min
-            }
-
-            return 180000; // 3 min
+            return delays[
+                Math.min(
+                    checkAttempt,
+                    delays.length - 1
+                )
+            ];
 
         }
 
 
         function startPolling(
             totalQuantity,
-            emailRequested,
-            startedAtMs,
-            immediate
+            verifyEmails
         ) {
 
             checkAttempt = 0;
-            checkInFlight = false;
-            consecutiveCheckErrors = 0;
-
-            currentEmailRequested =
-                emailRequested !== false;
-
-            pollingStartedAt =
-                Number(startedAtMs) ||
-                Date.now();
-
-            pollingDeadlineAt =
-                pollingStartedAt +
-                getBackendRuntimeBudgetMs(
-                    totalQuantity,
-                    currentEmailRequested
-                );
-
-            if (immediate) {
-
-                fetchJobCheck(
-                    totalQuantity
-                );
-
-                return;
-
-            }
 
             scheduleNextJobCheck(
                 getFirstCheckDelay(
-                    totalQuantity
+                    totalQuantity,
+                    verifyEmails
                 ),
                 totalQuantity
             );
@@ -4615,10 +4605,6 @@
             totalQuantity
         ) {
 
-            if (!currentJobId) {
-                return;
-            }
-
             if (checkTimer) {
 
                 clearTimeout(
@@ -4626,33 +4612,6 @@
                 );
 
             }
-
-
-            const remaining =
-                pollingDeadlineAt
-                    ? (
-                        pollingDeadlineAt -
-                        Date.now()
-                    )
-                    : delay;
-
-
-            /*
-            Never schedule far beyond the backend deadline.
-            If the deadline is close, perform the final check then.
-            */
-
-            const safeDelay =
-                Math.max(
-                    1000,
-                    Math.min(
-                        Number(delay || 60000),
-                        Math.max(
-                            1000,
-                            remaining
-                        )
-                    )
-                );
 
 
             checkTimer =
@@ -4664,98 +4623,37 @@
                         );
 
                     },
-                    safeDelay
+                    delay
                 );
 
         }
 
 
-        /*
-        When the user returns from the n8n/Railway tab near the expected
-        completion window, do ONE throttled immediate check.
-
-        This fixes the case where n8n already says "Succeeded" but the
-        browser is still waiting for its next scheduled timer.
-
-        It is intentionally throttled:
-        - only after 8 minutes of runtime
-        - at least 10 seconds since any job check
-        - at most once every 3 minutes from tab visibility
-        */
-
+        // If the user switches to n8n/Railway while the scrape is running,
+        // no backend checks are spent in the hidden tab. As soon as the
+        // LeadForge tab becomes visible again, perform exactly one immediate
+        // check instead of waiting for the old timer.
         document.addEventListener(
             "visibilitychange",
             function () {
 
                 if (
-                    document.hidden ||
-                    !currentJobId ||
-                    isDemoMode ||
-                    checkInFlight ||
-                    !pollingStartedAt
+                    !document.hidden &&
+                    currentJobId &&
+                    !isDemoMode
                 ) {
-                    return;
-                }
 
+                    if (checkTimer) {
+                        clearTimeout(checkTimer);
+                        checkTimer = null;
+                    }
 
-                const now =
-                    Date.now();
-
-                const elapsed =
-                    now -
-                    pollingStartedAt;
-
-
-                if (
-                    elapsed <
-                    8 * 60 * 1000
-                ) {
-                    return;
-                }
-
-
-                if (
-                    now -
-                    lastJobCheckAt <
-                    10000
-                ) {
-                    return;
-                }
-
-
-                if (
-                    now -
-                    lastVisibilityCheckAt <
-                    180000
-                ) {
-                    return;
-                }
-
-
-                lastVisibilityCheckAt =
-                    now;
-
-
-                if (checkTimer) {
-
-                    clearTimeout(
-                        checkTimer
+                    fetchJobCheck(
+                        currentRequestedQuantity ||
+                        Number(currentJobMeta?.total_requested || 0) ||
+                        100
                     );
-
-                    checkTimer = null;
-
                 }
-
-
-                fetchJobCheck(
-                    currentRequestedQuantity ||
-                    Number(
-                        currentJobMeta?.total_requested ||
-                        0
-                    ) ||
-                    100
-                );
-
             }
         );
 
@@ -4775,8 +4673,6 @@
 
             stopLocalProgress();
 
-            checkInFlight = false;
-
         }
 
 
@@ -4791,22 +4687,15 @@
         */
 
         function startLocalProgress(
-            totalQuantity,
-            startedAtMs,
-            initialProgress
+            totalQuantity
         ) {
 
             stopLocalProgress();
 
             const startedAt =
-                Number(startedAtMs) ||
                 Date.now();
 
-            localProgressValue =
-                Math.max(
-                    8,
-                    Number(initialProgress || 0)
-                );
+            localProgressValue = 8;
 
 
             localProgressTimer =
@@ -4852,40 +4741,22 @@
                         }
 
 
-                        if (elapsed >= 270) {
+                        if (elapsed >= 300) {
 
-                            target = 93;
+                            target = 92;
                             detail =
                                 "Finalizing the lead list...";
 
                         }
 
 
-                        if (elapsed >= 420) {
-
-                            target = 96;
-                            detail =
-                                "Scraper is still working — checking final status...";
-
-                        }
-
-
-                        if (elapsed >= 720) {
-
-                            target = 97;
-                            detail =
-                                "Long-running scrape — waiting for the backend watchdog...";
-
-                        }
-
-
                         localProgressValue +=
                             Math.max(
-                                0.20,
+                                0.35,
                                 (
                                     target -
                                     localProgressValue
-                                ) * 0.06
+                                ) * 0.07
                             );
 
 
@@ -4936,10 +4807,7 @@
             totalQuantity
         ) {
 
-            if (
-                !currentJobId ||
-                checkInFlight
-            ) {
+            if (!currentJobId) {
                 return;
             }
 
@@ -4951,18 +4819,13 @@
             if (document.hidden) {
 
                 scheduleNextJobCheck(
-                    60000,
+                    120000,
                     totalQuantity
                 );
 
                 return;
 
             }
-
-
-            checkInFlight = true;
-            lastJobCheckAt =
-                Date.now();
 
 
             try {
@@ -4992,8 +4855,7 @@
                 if (!response.ok) {
 
                     throw new Error(
-                        "Job check failed with HTTP " +
-                        response.status
+                        "Job check failed"
                     );
 
                 }
@@ -5003,16 +4865,11 @@
                     await response.json();
 
 
-                consecutiveCheckErrors = 0;
-
-
                 const status =
                     String(
                         data.status ||
                         "running"
-                    )
-                        .trim()
-                        .toLowerCase();
+                    ).toLowerCase();
 
 
                 const found =
@@ -5030,19 +4887,6 @@
                     );
 
 
-                const backendProgress =
-                    Number(
-                        data.progress || 0
-                    );
-
-
-                const serverStage =
-                    String(
-                        data.stage ||
-                        "Processing..."
-                    );
-
-
                 try {
 
                     currentJobMeta =
@@ -5053,10 +4897,13 @@
                                     status,
 
                                 progress:
-                                    backendProgress,
+                                    Number(
+                                        data.progress || 0
+                                    ),
 
                                 current_stage:
-                                    serverStage,
+                                    data.stage ||
+                                    "Processing...",
 
                                 total_requested:
                                     total,
@@ -5089,10 +4936,6 @@
                     status ===
                     "completed"
                 ) {
-
-                    const finishedJobId =
-                        currentJobId;
-
 
                     stopPolling();
 
@@ -5132,7 +4975,7 @@
 
                         currentJobMeta =
                             await mergeLocalJob(
-                                finishedJobId,
+                                currentJobId,
                                 {
                                     status:
                                         "completed",
@@ -5174,16 +5017,6 @@
                     }
 
 
-                    /*
-                    Important:
-                    clear the active in-memory job as well. Previously the
-                    visibilitychange handler could keep calling n8n after a
-                    completed job, wasting check executions.
-                    */
-
-                    currentJobId = null;
-
-
                     loadHistory(false);
 
 
@@ -5197,33 +5030,16 @@
                 }
 
 
-                const failureStatuses =
-                    new Set([
-                        "failed",
-                        "error",
-                        "timeout",
-                        "timed_out",
-                        "cancelled",
-                        "canceled",
-                        "not_found"
-                    ]);
-
-
                 if (
-                    failureStatuses.has(
-                        status
-                    )
+                    status ===
+                    "failed"
                 ) {
-
-                    const failedJobId =
-                        currentJobId;
-
 
                     stopPolling();
 
                     showError(
                         data.message ||
-                        "Lead generation failed. Please retry the job."
+                        "Lead generation failed."
                     );
 
                     sessionStorage.removeItem(
@@ -5231,44 +5047,6 @@
                     );
 
                     resetGenerateButton();
-
-
-                    try {
-
-                        await mergeLocalJob(
-                            failedJobId,
-                            {
-                                status:
-                                    "failed",
-
-                                progress:
-                                    backendProgress,
-
-                                current_stage:
-                                    serverStage ||
-                                    "Failed",
-
-                                error_message:
-                                    data.message ||
-                                    "Lead generation failed.",
-
-                                job_updated_at:
-                                    new Date().toISOString()
-                            }
-                        );
-
-                    }
-                    catch (historyError) {
-
-                        console.log(
-                            "Failed history save error:",
-                            historyError
-                        );
-
-                    }
-
-
-                    currentJobId = null;
 
                     loadHistory(false);
 
@@ -5278,115 +5056,11 @@
 
 
                 /*
-                Still running:
-                keep the visual progress below 100, but immediately reflect
-                the server stage and use a much shorter adaptive check delay.
+                Still running: use local visual progress and wait longer
+                before the next REAL backend request.
                 */
-
-                if (
-                    Number.isFinite(
-                        backendProgress
-                    ) &&
-                    backendProgress > 0 &&
-                    backendProgress < 100
-                ) {
-
-                    localProgressValue =
-                        Math.max(
-                            localProgressValue,
-                            Math.min(
-                                97,
-                                backendProgress
-                            )
-                        );
-
-                }
-
-
-                updateProgress(
-                    Math.min(
-                        97,
-                        Math.max(
-                            localProgressValue,
-                            10
-                        )
-                    ),
-                    "Scraping in progress",
-                    serverStage,
-                    found,
-                    total
-                );
-
 
                 checkAttempt += 1;
-
-
-                /*
-                Do NOT stop because a fixed check count was reached.
-                The backend is allowed to run until its real runtime
-                budget/deadline.
-
-                The previous fixed "6 checks" cutoff was the exact reason
-                an 11-minute successful workflow could leave the UI at 97%:
-                polling stopped around 10.5 minutes.
-                */
-
-                if (
-                    pollingDeadlineAt &&
-                    Date.now() >=
-                    pollingDeadlineAt
-                ) {
-
-                    const timedOutJobId =
-                        currentJobId;
-
-                    stopPolling();
-
-                    showError(
-                        "The scraper exceeded its maximum runtime. Final status checking has stopped."
-                    );
-
-                    sessionStorage.removeItem(
-                        "leadforge_active_job_id"
-                    );
-
-                    resetGenerateButton();
-
-                    try {
-
-                        await mergeLocalJob(
-                            timedOutJobId,
-                            {
-                                status:
-                                    "failed",
-
-                                current_stage:
-                                    "Timed out",
-
-                                error_message:
-                                    "The scraper exceeded its maximum runtime.",
-
-                                job_updated_at:
-                                    new Date().toISOString()
-                            }
-                        );
-
-                    }
-                    catch (historyError) {
-
-                        console.log(
-                            "Timeout history save error:",
-                            historyError
-                        );
-
-                    }
-
-                    currentJobId = null;
-
-                    loadHistory(false);
-
-                    return;
-                }
 
 
                 scheduleNextJobCheck(
@@ -5403,50 +5077,20 @@
                 );
 
 
-                consecutiveCheckErrors += 1;
                 checkAttempt += 1;
 
-                if (
-                    consecutiveCheckErrors >= 3 ||
-                    (
-                        pollingDeadlineAt &&
-                        Date.now() >=
-                        pollingDeadlineAt
-                    )
-                ) {
-                    stopPolling();
-                    showError(
-                        "The final job status could not be read from n8n. Status checking has been stopped."
-                    );
-                    sessionStorage.removeItem(
-                        "leadforge_active_job_id"
-                    );
-                    resetGenerateButton();
-                    currentJobId = null;
-                    return;
-                }
 
-                /* Retry a temporary check failure with backoff. */
-
-                const retryDelay =
-                    Math.min(
-                        240000,
-                        Math.max(
-                            60000,
-                            getNextCheckDelay()
-                        )
-                    );
-
+                /*
+                Network errors also back off instead of retrying fast.
+                */
 
                 scheduleNextJobCheck(
-                    retryDelay,
+                    Math.max(
+                        120000,
+                        getNextCheckDelay()
+                    ),
                     totalQuantity
                 );
-
-            }
-            finally {
-
-                checkInFlight = false;
 
             }
 
@@ -6668,248 +6312,17 @@
         ==============================================================
         */
 
-        async function resumeLatestRunningJob() {
+        function resumeLatestRunningJob() {
 
             /*
-            Prefer the current session marker. For users upgrading from the
-            previous frontend (which did not store the marker), fall back to
-            the newest local running job only when it is recent.
-
-            Exactly ONE immediate check is made on resume. If the job is still
-            running, normal low-frequency polling continues.
+            Auto resume is intentionally disabled.
+            Only startLeadJob(), called by the Generate Leads button, may
+            start/schedule backend job checks.
             */
-
-            let jobId =
-                sessionStorage.getItem(
-                    "leadforge_active_job_id"
-                );
-
-
-            let job = null;
-
-
-            try {
-
-                if (jobId) {
-
-                    job =
-                        await getLocalJob(
-                            jobId
-                        );
-
-                }
-
-
-                if (!job) {
-
-                    const jobs =
-                        await getAllLocalJobs();
-
-                    const now =
-                        Date.now();
-
-
-                    const candidates =
-                        jobs
-                            .filter(
-                                function (item) {
-
-                                    const status =
-                                        String(
-                                            item.status ||
-                                            ""
-                                        )
-                                            .toLowerCase();
-
-                                    const createdAt =
-                                        Date.parse(
-                                            item.job_created_at ||
-                                            item.job_updated_at ||
-                                            ""
-                                        );
-
-                                    const age =
-                                        Number.isFinite(
-                                            createdAt
-                                        )
-                                            ? (
-                                                now -
-                                                createdAt
-                                            )
-                                            : Infinity;
-
-
-                                    return (
-                                        (
-                                            status === "running" ||
-                                            status === "queued" ||
-                                            status === "processing"
-                                        ) &&
-                                        age >= 0 &&
-                                        age <=
-                                        45 * 60 * 1000
-                                    );
-
-                                }
-                            )
-                            .sort(
-                                function (a, b) {
-
-                                    return (
-                                        Date.parse(
-                                            b.job_created_at ||
-                                            b.job_updated_at ||
-                                            0
-                                        ) -
-                                        Date.parse(
-                                            a.job_created_at ||
-                                            a.job_updated_at ||
-                                            0
-                                        )
-                                    );
-
-                                }
-                            );
-
-
-                    if (candidates.length) {
-
-                        job =
-                            candidates[0];
-
-                        jobId =
-                            job.job_id;
-
-                    }
-
-                }
-
-
-                if (
-                    !job ||
-                    !jobId
-                ) {
-                    return;
-                }
-
-
-                currentJobId =
-                    jobId;
-
-                currentJobMeta =
-                    job;
-
-                currentRequestedQuantity =
-                    Number(
-                        job.total_requested ||
-                        job.quantity ||
-                        100
-                    );
-
-
-                sessionStorage.setItem(
-                    "leadforge_active_job_id",
-                    currentJobId
-                );
-
-
-                const startedAtMs =
-                    Date.parse(
-                        job.job_created_at ||
-                        job.job_updated_at ||
-                        ""
-                    ) ||
-                    Date.now();
-
-
-                const emailRequested =
-                    Array.isArray(
-                        job.fields
-                    )
-                        ? job.fields.includes(
-                            "email"
-                        )
-                        : String(
-                            job.fields ||
-                            ""
-                        )
-                            .toLowerCase()
-                            .includes(
-                                "email"
-                            );
-
-
-                document.getElementById(
-                    "progressCard"
-                ).classList.add(
-                    "show"
-                );
-
-                document.getElementById(
-                    "resultsCard"
-                ).classList.add(
-                    "show"
-                );
-
-                document.getElementById(
-                    "generateBtn"
-                ).disabled =
-                    true;
-
-                document.getElementById(
-                    "generateBtn"
-                ).innerHTML =
-                    "<span>Job Running...</span>";
-
-
-                localProgressValue =
-                    Math.max(
-                        10,
-                        Number(
-                            job.progress ||
-                            0
-                        )
-                    );
-
-
-                updateProgress(
-                    Math.min(
-                        97,
-                        localProgressValue
-                    ),
-                    "Checking job status...",
-                    "Reconnecting to the active scrape...",
-                    Number(
-                        job.total_found ||
-                        0
-                    ),
-                    currentRequestedQuantity
-                );
-
-
-                startLocalProgress(
-                    currentRequestedQuantity,
-                    startedAtMs,
-                    localProgressValue
-                );
-
-
-                startPolling(
-                    currentRequestedQuantity,
-                    emailRequested,
-                    startedAtMs,
-                    true
-                );
-
-            }
-            catch (error) {
-
-                console.log(
-                    "Resume job error:",
-                    error
-                );
-
-            }
+            sessionStorage.removeItem(
+                "leadforge_active_job_id"
+            );
+            return;
 
         }
 
@@ -7429,19 +6842,21 @@
         ==============================================================
         */
 
+        /*
+        IMPORTANT: never auto-resume a previous job on login/page load.
+        Old versions stored this marker in sessionStorage; clear it so a
+        stale browser session can never trigger the Job Check webhook.
+        */
+        sessionStorage.removeItem(
+            "leadforge_active_job_id"
+        );
+
         initLocationSelectors();
 
         updateCredits();
 
-        /* Local IndexedDB only. */
+        /* Local IndexedDB only. This does not call n8n. */
         loadHistory(false);
-
-        /*
-        Recover only the current/recent active scrape and immediately read
-        its final status once. This also lets users upgrading from v2 recover
-        a job that already finished in n8n while the old UI stayed at 97%.
-        */
-        resumeLatestRunningJob();
 
     </script>
 
